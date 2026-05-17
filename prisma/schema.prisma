@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int                       @id @default(autoincrement())
+  email         String                    @unique
+  passwordHash  String
+  displayName   String?
+  createdAt     DateTime                  @default(now())
+
+  wallets       UserWallet[]
+  settings      UserSettings[]
+  scans         UserScan[]
+  transactions  UserTransaction[]
+  approvals     UserApproval[]
+  subscriptions UserAlertSubscription[]
+}
+
+model UserWallet {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  chain        String   // 'eth' | 'bsc' | 'base' | 'sol'
+  address      String
+  privateKey   String   // AES-256-GCM ciphertext (base64 iv:tag:ct)
+  walletName   String?  // W1..W5
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, chain, address])
+  @@index([userId])
+  @@index([chain])
+}
+
+model UserSettings {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  chain         String
+  actionType    String   // 'buy' | 'sell'
+  minLiquidity  Decimal  @default(0)
+  maxMarketCap  Decimal  @default(0)
+  maxBuyTax     Decimal  @default(100)
+  maxSellTax    Decimal  @default(100)
+  gasPrice1     Decimal  @default(3)
+  gasPrice2     Decimal  @default(5)
+  gasPrice3     Decimal  @default(10)
+  slippage      Decimal  @default(5)
+  buyAmount1    Decimal  @default(0.01)
+  buyAmount2    Decimal  @default(0.025)
+  buyAmount3    Decimal  @default(0.05)
+  buyAmount4    Decimal  @default(0.1)
+  buyAmount5    Decimal  @default(0.25)
+  buyAmount6    Decimal  @default(0.5)
+  buyAmount7    Decimal  @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, chain, actionType])
+  @@index([userId])
+}
+
+model UserScan {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  chain       String
+  ca          String
+  symbol      String
+  name        String
+  price       Decimal  @default(0)
+  pair        String?
+  mcap        Decimal  @default(0)
+  liq         Decimal  @default(0)
+  status      String   @default("ok")
+  decimals    Int      @default(18)
+  extraData   Json?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([ca])
+}
+
+model UserTransaction {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  chain           String
+  type            String   // 'buy' | 'sell' | 'transfer' | 'approve'
+  token           String
+  nativeAmount    Decimal  @default(0)
+  dollarAmount    Decimal  @default(0)
+  tokenAmount     Decimal  @default(0)
+  transactionHash String?
+  status          String   @default("pending")
+  createdAt       DateTime @default(now())
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chain, transactionHash])
+  @@index([userId])
+  @@index([chain])
+}
+
+model UserApproval {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  walletAddress    String
+  chain            String
+  tokenAddress     String
+  spenderAddress   String
+  transactionHash  String?
+  status           String   @default("pending")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([walletAddress, chain, tokenAddress, spenderAddress])
+  @@index([userId])
+}
+
+model AlertType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  subscriptions UserAlertSubscription[]
+}
+
+model UserAlertSubscription {
+  userId      Int
+  alertTypeId Int
+  enabled     Boolean  @default(true)
+  settings    Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertType   AlertType @relation(fields: [alertTypeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, alertTypeId])
+  @@index([userId])
+}
+
+model TokenAlert {
+  id           Int      @id @default(autoincrement())
+  tokenAddress String
+  chain        String
+  alertType    String
+  alertedAt    DateTime @default(now())
+
+  @@unique([tokenAddress, chain, alertType])
+  @@index([alertType, alertedAt])
+}

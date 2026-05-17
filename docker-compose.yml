@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: signals-trading-web-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: signals
+      POSTGRES_PASSWORD: signals
+      POSTGRES_DB: signals_web
+    ports:
+      - "5433:5432"
+    volumes:
+      - signals_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U signals -d signals_web"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  signals_pgdata:
